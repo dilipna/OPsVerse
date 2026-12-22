@@ -1224,3 +1224,107 @@ body:has(.home) {
 .home .breakit-row input:focus-visible {
   outline: none;
 }
+
+/* ---------- ask: retrieval mode ---------- */
+.ask-mode {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px 16px;
+  margin: 6px 0 2px;
+  font-size: 13px;
+}
+.ask-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #8fa59a;
+}
+.ask-status i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #4b5a52;
+  flex: none;
+}
+.ask-status.loading i {
+  background: var(--amber);
+  animation: pulse 1.4s infinite;
+}
+.ask-status.ready i {
+  background: var(--mint);
+}
+.ask-status.ready {
+  color: #cfe9da;
+}
+.ask-status.failed i {
+  background: var(--coral);
+}
+.ask-toggle {
+  display: inline-flex;
+  border: 1px solid #2a3a31;
+  border-radius: 999px;
+  overflow: hidden;
+}
+.home .ask-toggle button {
+  min-height: 0;
+  padding: 6px 14px;
+  font:
+    600 12.5px Arial,
+    sans-serif;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: #a7b6ad;
+}
+.home .ask-toggle button[aria-pressed="true"] {
+  background: #1b3326;
+  color: #e6f4ec;
+  outline: none;
+}
+.home .ask-toggle button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.ask-eval-table {
+  border-collapse: collapse;
+  margin: 14px 0 6px;
+  font-size: 13.5px;
+  width: 100%;
+  max-width: 720px;
+}
+.ask-eval-table th,
+.ask-eval-table td {
+  text-align: left;
+  padding: 8px 12px 8px 0;
+  border-bottom: 1px solid #22302a;
+}
+.ask-eval-table th {
+  font: 600 11px var(--mono);
+  letter-spacing: 0.06em;
+  color: #8fa59a;
+}
+.ask-eval-table td:not(:first-child) {
+  font-family: var(--mono);
+  color: #cfe9da;
+}
+.ask-eval-table tr:last-child td {
+  color: var(--mint);
+}
+@media (max-width: 650px) {
+  .ask-eval-table {
+    display: block;
+    overflow-x: auto;
+  }
+}
+
+/* Rank provenance sits under the path, so long titles never collide with it. */
+.home .ask-sources a {
+  padding-right: 0;
+}
+.home .ask-score {
+  position: static;
+  display: block;
+  margin-top: 4px;
+}

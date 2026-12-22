@@ -63,8 +63,8 @@ export default function Brief() {
     ],
     [
       "Self-RAG on the docs",
-      `Held-out hit@3 ${askEval.heldout.hit3}/${askEval.heldout.n}, dev ${askEval.dev.hit3}/${askEval.dev.n}`,
-      `${ask.chunks.length} passages from ${ask.files} files`,
+      `Hybrid search: held-out hit@3 ${askEval.hybrid.heldout.hit3}/${askEval.hybrid.heldout.n} (keyword alone ${askEval.keyword.heldout.hit3}/${askEval.keyword.heldout.n})`,
+      `${ask.chunks.length} passages; runs in the browser with a hash-pinned model`,
       "evalsets/ask-v1",
     ],
   ];

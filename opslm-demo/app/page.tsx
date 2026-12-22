@@ -245,9 +245,10 @@ export default function Home() {
           <p className="eyebrow">ASK THE PROJECT</p>
           <h2>A RAG system that answers questions about itself.</h2>
           <p className="intro-copy">
-            Interviewer questions welcome. Retrieval runs over the repository&apos;s own README,
-            design records, threat model, evaluation reports and write-ups, in your browser, with a
-            citation for every passage and its own held-out evaluation.
+            Interviewer questions welcome. Hybrid retrieval (keyword search fused with a hash-pinned
+            embedding model) runs over the repository&apos;s own README, design records, threat
+            model, evaluation reports and write-ups, entirely in your browser, with a citation for
+            every passage and its own held-out evaluation.
           </p>
           <AskProject />
         </Reveal>

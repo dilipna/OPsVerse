@@ -129,46 +129,98 @@ export function buildIndex(chunks) {
   return { chunks, docs, df, avg };
 }
 
-/** BM25 (k1 = 1.2, b = 0.75). Returns the top `k` passages with their scores. */
-export function ask(index, question, k = 4) {
-  if (typeof question !== "string" || question.length > 300) return [];
+const validQuestion = (q) => typeof q === "string" && q.trim().length > 0 && q.length <= 300;
+
+/** BM25 (k1 = 1.2, b = 0.75) score of every passage, or null when nothing is searchable. */
+export function bm25Scores(index, question) {
+  if (!validQuestion(question)) return null;
   const q = [...new Set(tokenize(question))];
-  if (!q.length) return [];
+  if (!q.length) return null;
   const n = index.docs.length;
-  const scored = [];
+  const scores = new Float64Array(n);
+  const matched = new Uint16Array(n);
   index.docs.forEach((d, i) => {
-    let score = 0;
-    let matched = 0;
     for (const t of q) {
       const tf = d.tf.get(t);
       if (!tf) continue;
-      matched += 1;
+      matched[i] += 1;
       const df = index.df.get(t) || 0;
       const idf = Math.log(1 + (n - df + 0.5) / (df + 0.5));
-      score += (idf * tf * 2.2) / (tf + 1.2 * (0.25 + (0.75 * d.length) / index.avg));
+      scores[i] += (idf * tf * 2.2) / (tf + 1.2 * (0.25 + (0.75 * d.length) / index.avg));
     }
-    if (matched) scored.push({ chunk: index.chunks[i], score, matched });
   });
-  scored.sort((a, b) => b.score - a.score || a.chunk.id.localeCompare(b.chunk.id));
-  // One passage per file keeps the answer from repeating a single document.
+  return { scores, matched };
+}
+
+// One passage per file keeps an answer from repeating a single document.
+function topPerFile(entries, k) {
   const seen = new Set();
   const out = [];
-  for (const s of scored) {
-    if (seen.has(s.chunk.path)) continue;
-    seen.add(s.chunk.path);
-    out.push(s);
+  for (const e of entries) {
+    if (seen.has(e.chunk.path)) continue;
+    seen.add(e.chunk.path);
+    out.push(e);
     if (out.length === k) break;
   }
   return out;
 }
 
-/** The sentence of a passage that shares the most question terms: the extractive answer. */
-export function bestSentence(text, question) {
-  const q = new Set(tokenize(question));
-  const sentences = text
+const byScore = (a, b) => b.score - a.score || a.chunk.id.localeCompare(b.chunk.id);
+
+/** Keyword search: BM25 over passages, best passage per file. */
+export function ask(index, question, k = 4) {
+  const bm = bm25Scores(index, question);
+  if (!bm) return [];
+  const scored = [];
+  index.chunks.forEach((chunk, i) => {
+    if (bm.matched[i]) scored.push({ chunk, score: bm.scores[i], matched: bm.matched[i] });
+  });
+  return topPerFile(scored.sort(byScore), k);
+}
+
+/** 1-based rank of each passage under `score`; passages with `keep` false get no rank. */
+function ranks(index, score, keep) {
+  const order = index.chunks
+    .map((chunk, i) => ({ chunk, i, score: score[i] }))
+    .filter((e) => keep(e.i))
+    .sort(byScore);
+  const r = new Map();
+  order.forEach((e, j) => r.set(e.i, j + 1));
+  return r;
+}
+
+/**
+ * Hybrid search: reciprocal rank fusion (k = 60) of the BM25 ranking and a dense
+ * (embedding) ranking. `dense` holds one similarity per passage, aligned with
+ * index.chunks. Only passages that match a question term get a keyword rank, so a
+ * question with no keyword overlap is answered by the embeddings alone.
+ */
+export function askHybrid(index, question, dense, k = 4, rrfK = 60) {
+  if (!validQuestion(question) || !dense || dense.length !== index.chunks.length) return [];
+  const bm = bm25Scores(index, question);
+  const kw = bm ? ranks(index, bm.scores, (i) => bm.matched[i] > 0) : new Map();
+  const sem = ranks(index, dense, () => true);
+  const fused = index.chunks.map((chunk, i) => {
+    const keywordRank = kw.get(i) ?? null;
+    const semanticRank = sem.get(i);
+    const score = (keywordRank ? 1 / (rrfK + keywordRank) : 0) + 1 / (rrfK + semanticRank);
+    return { chunk, score, keywordRank, semanticRank };
+  });
+  return topPerFile(fused.sort(byScore), k);
+}
+
+/** Candidate answer sentences of a passage (whitespace-joined, 30-400 characters). */
+export function splitSentences(text) {
+  return text
     .replace(/\n+/g, " ")
     .split(/(?<=[.!?])\s+(?=[A-Z0-9])/)
     .filter((s) => s.length > 30 && s.length < 400);
+}
+
+/** The sentence of a passage that shares the most question terms: the extractive answer. */
+export function bestSentence(text, question) {
+  const q = new Set(tokenize(question));
+  const sentences = splitSentences(text);
   let best = sentences[0] ?? text.slice(0, 240);
   let bestScore = -1;
   for (const s of sentences) {
@@ -181,12 +233,15 @@ export function bestSentence(text, question) {
   return best;
 }
 
-/** hit@k over questions with one or more acceptable source files. */
-export function evaluate(index, questions, k = 3) {
+/**
+ * hit@k over questions with one or more acceptable source files. `rank(q, k)` returns
+ * ranked hits ({chunk}); it defaults to keyword search.
+ */
+export function evaluate(index, questions, k = 3, rank = (q, n) => ask(index, q, n)) {
   const rows = questions.map(({ q, expect }) => {
-    const got = ask(index, q, k).map((r) => r.chunk.path);
-    const rank = got.findIndex((p) => expect.includes(p));
-    return { q, expect, got, rank: rank === -1 ? null : rank + 1 };
+    const got = rank(q, k).map((r) => r.chunk.path);
+    const at = got.findIndex((p) => expect.includes(p));
+    return { q, expect, got, rank: at === -1 ? null : at + 1 };
   });
   const hit = (n) => rows.filter((r) => r.rank !== null && r.rank <= n).length;
   return { n: rows.length, hit1: hit(1), hitk: hit(k), k, rows };

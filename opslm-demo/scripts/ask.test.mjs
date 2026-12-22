@@ -5,6 +5,7 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 import {
   ask,
+  askHybrid,
   bestSentence,
   buildIndex,
   chunkMarkdown,
@@ -12,12 +13,15 @@ import {
   stem,
   tokenize,
 } from "../lib/ask.mjs";
+import { EMBED_MODEL, denseScores, fromBase64 } from "../lib/embed.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const corpus = JSON.parse(fs.readFileSync(path.join(here, "../public/ask.json"), "utf8"));
 const questions = JSON.parse(
   fs.readFileSync(path.join(here, "../../evalsets/ask-v1.json"), "utf8"),
 );
+const vectors = JSON.parse(fs.readFileSync(path.join(here, "../public/ask-vectors.json"), "utf8"));
+const queryVectors = JSON.parse(fs.readFileSync(path.join(here, "ask-query-vectors.json"), "utf8"));
 
 test("stemming joins common inflections and leaves short words alone", () => {
   assert.equal(stem("injections"), "injection");
@@ -65,11 +69,50 @@ test("the extractive answer is the sentence sharing most question terms", () => 
   assert.match(bestSentence(text, "Does it support hybrid sparse search?"), /hybrid sparse/);
 });
 
-test("the evaluation shown on the site is what this code measures", () => {
+test("the evaluation shown on the site is what this code measures, in both modes", () => {
   const index = buildIndex(corpus.chunks);
+  const stored = {
+    data: fromBase64(vectors.data, Int8Array),
+    scales: fromBase64(vectors.scales, Float32Array),
+  };
+  const hybrid = (q, k) =>
+    askHybrid(
+      index,
+      q,
+      denseScores(stored, fromBase64(queryVectors.questions[q], Float32Array)),
+      k,
+    );
   for (const split of ["dev", "heldout"]) {
-    const r = evaluate(index, questions[split], 3);
-    assert.equal(r.hitk, corpus.evaluation[split].hit3, split);
-    assert.equal(r.hit1, corpus.evaluation[split].hit1, split);
+    const kw = evaluate(index, questions[split], 3);
+    assert.equal(kw.hitk, corpus.evaluation.keyword[split].hit3, `keyword ${split}`);
+    assert.equal(kw.hit1, corpus.evaluation.keyword[split].hit1, `keyword ${split}`);
+    const hy = evaluate(index, questions[split], 3, hybrid);
+    assert.equal(hy.hitk, corpus.evaluation.hybrid[split].hit3, `hybrid ${split}`);
+    assert.equal(hy.hit1, corpus.evaluation.hybrid[split].hit1, `hybrid ${split}`);
   }
+});
+
+test("the shipped vectors belong to this corpus and model", () => {
+  assert.equal(vectors.count, corpus.chunks.length);
+  assert.equal(fromBase64(vectors.data, Int8Array).length, corpus.chunks.length * EMBED_MODEL.dim);
+  assert.equal(vectors.model.id, EMBED_MODEL.id);
+  assert.equal(vectors.model.revision, EMBED_MODEL.revision);
+  assert.equal(vectors.corpus, queryVectors.corpus);
+});
+
+test("hybrid search answers a question with no keyword overlap from embeddings alone", () => {
+  const index = buildIndex(corpus.chunks);
+  const dense = new Float64Array(corpus.chunks.length);
+  const target = corpus.chunks.findIndex((c) => c.path.includes("0002-qdrant"));
+  dense[target] = 1;
+  const hits = askHybrid(index, "zzqx unknownword", dense, 3);
+  assert.equal(hits[0].chunk.path, corpus.chunks[target].path);
+  assert.equal(hits[0].keywordRank, null);
+  assert.equal(hits[0].semanticRank, 1);
+  assert.deepEqual(askHybrid(index, "", dense), []);
+  assert.deepEqual(
+    askHybrid(index, "qdrant", new Float64Array(3)),
+    [],
+    "misaligned vectors are refused",
+  );
 });

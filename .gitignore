@@ -51,3 +51,6 @@ docs/reports/.security-benchmark-cache/
 
 # Agent trajectory eval: cached per-run results (contain tool outputs)
 docs/reports/.agent-eval-cache/
+
+# ONNX Runtime web files, copied from node_modules by scripts/copy-ort.mjs at build time
+opslm-demo/public/ort/

@@ -106,6 +106,20 @@ async function checkFeatures(browser) {
     const first = await page.locator(".ask-sources code").first().textContent();
     if (!first?.includes("0002-qdrant")) throw new Error(`top source was ${first}`);
   });
+  // Downloads the real embedding model (34 MB) from Hugging Face, so CI leaves it off
+  // and keeps checking the instant keyword path; run it locally with SMOKE_SEMANTIC=1.
+  if (process.env.SMOKE_SEMANTIC === "1") {
+    await step("hybrid search loads the pinned model and upgrades the answer", async () => {
+      await page.locator(".ask-status.ready").waitFor({ timeout: 180_000 });
+      await page.locator(".ask-answer small", { hasText: "HYBRID" }).waitFor({ timeout: 30_000 });
+      await page.fill("#ask-input", "How are model weights protected from tampering?");
+      await page.press("#ask-input", "Enter");
+      await page.locator(".ask-sources li .ask-score", { hasText: "semantic #" }).first().waitFor();
+      const sources = await page.locator(".ask-sources code").allTextContents();
+      if (!sources.some((s) => /threat-model|model-registry/.test(s)))
+        throw new Error(`hybrid sources were ${sources.join(", ")}`);
+    });
+  }
   await step("architecture map updates on click", async () => {
     await page.locator(".arch-node", { hasText: "Command policy" }).click();
     await page.locator(".arch-detail h3", { hasText: "Command policy" }).waitFor();
@@ -166,5 +180,5 @@ if (failures.length) {
   process.exit(1);
 }
 console.log(
-  `\nSmoke test passed: ${ROUTES.length} routes at ${VIEWPORTS.length} widths, 7 features`,
+  `\nSmoke test passed: ${ROUTES.length} routes at ${VIEWPORTS.length} widths, ${process.env.SMOKE_SEMANTIC === "1" ? 8 : 7} features`,
 );
