@@ -28,7 +28,7 @@ const STEPS: Step[] = [
   {
     target: "#ask",
     title: "RAG, live",
-    body: "Ask anything about how the project was built. Answers are quoted from the repository with citations, and the retriever has its own held-out evaluation.",
+    body: "Ask anything about how the project was built. Hybrid keyword and embedding search runs in your browser, quotes the repository with citations, and has its own held-out evaluation.",
   },
   {
     target: "#architecture",

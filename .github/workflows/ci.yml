@@ -110,7 +110,8 @@ jobs:
       - name: pip-audit (dependency CVEs, blocking)
         run: |
           ignores=$(grep -o '^[A-Z][A-Za-z0-9-]*' .github/security/pip-audit-accepted.txt | sed 's/^/--ignore-vuln /' | tr '\n' ' ')
-          uv run --with pip-audit pip-audit --skip-editable $ignores
+          # PyPI occasionally answers slowly; the 15 s default once failed a green build.
+          uv run --with pip-audit pip-audit --skip-editable --timeout 60 $ignores
 
       # Software bill of materials for the Python runtime, from the frozen lockfile.
       - name: SBOM (CycloneDX 1.5)

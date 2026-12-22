@@ -3,3 +3,4 @@ node_modules
 public
 package-lock.json
 scripts/lab-fixtures.json
+scripts/ask-query-vectors.json

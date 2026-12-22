@@ -11,9 +11,12 @@
     "eval": "node scripts/evaluate-runbooks.mjs",
     "format": "prettier --write app lib scripts",
     "format:check": "prettier --check app lib scripts",
-    "smoke": "node scripts/smoke.e2e.mjs"
+    "smoke": "node scripts/smoke.e2e.mjs",
+    "prebuild": "node scripts/copy-ort.mjs",
+    "predev": "node scripts/copy-ort.mjs"
   },
   "dependencies": {
+    "@huggingface/transformers": "4.3.2",
     "next": "^16.2.11",
     "react": "^19.2.8",
     "react-dom": "^19.2.8"

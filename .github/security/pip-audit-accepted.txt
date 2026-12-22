@@ -1,16 +1,27 @@
 # Accepted dependency advisories: the CI pip-audit gate fails on anything NOT listed here.
 # Each entry: <advisory id>  # <package> - <why it is accepted> - <exit condition>
-# Review this file whenever uv.lock changes. Last reviewed: 2026-11-02.
+# Review this file whenever uv.lock changes. Last reviewed: 2026-12-22.
 #
 # diskcache: no fixed release exists. Pulled in only by dvc (dev data tooling), never imported
 # at runtime by the API, worker or MCP server. Exit: upstream fix, or drop dvc.
 PYSEC-2026-2447  # diskcache
+#
+# orjson: no fixed release for these (3.12 and 3.13 add PYSEC-2026-4404, so staying on 3.11.9 is
+# the smaller exposure). Pulled in only by dvc-data and sqltrie through dvc, a dev dependency
+# that is excluded from the API image (--no-dev); no project code imports orjson.
+# Exit: upstream fix, or drop dvc.
+PYSEC-2026-4403  # orjson
+PYSEC-2026-4405  # orjson
+PYSEC-2026-4406  # orjson
 #
 # litellm: fixes need >=1.95 / >=1.100, above the deliberate <1.92 pin (langfuse v2 facade,
 # ADR-0010). Used as a client library only, never as the LiteLLM proxy server (ADR-0008).
 # Exit: migrate tracing to langfuse v3 and lift the pin. Tracked in docs/security/threat-model.md.
 GHSA-g5ff-637f-6q2m  # litellm
 CVE-2026-114612  # litellm
+# CVE-2026-89032 is a tenant-isolation bypass in LiteLLM's semantic cache. The project never
+# enables LiteLLM caching; its caches (JudgeCache, VerdictCache) are its own code.
+CVE-2026-89032  # litellm
 #
 # pillow: every advisory below is fixed in 13.0.0, but fastembed caps pillow <13. No project
 # code imports PIL; chat images are forwarded to the model provider, never decoded locally.
@@ -38,6 +49,13 @@ CVE-2026-96778  # pillow
 GHSA-78g4-xqwv-q3g8  # pillow
 PYSEC-2026-4326  # pillow
 PYSEC-2026-4327  # pillow
+# Added 2026-12-22: TIFF encoder and IFD parsing issues (fixed in 13.0.0, still capped by
+# fastembed, including 0.10.0) and an ImageMath overflow with no fix yet. Same reason: no
+# project code imports PIL. Exit unchanged.
+PYSEC-2026-4363  # pillow
+CVE-2026-128067  # pillow
+CVE-2026-128066  # pillow
+CVE-2026-137940  # pillow
 PYSEC-2026-4328  # pillow
 PYSEC-2026-4329  # pillow
 PYSEC-2026-4330  # pillow
